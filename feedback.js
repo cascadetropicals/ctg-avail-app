@@ -7,7 +7,7 @@ import { store } from './format.js';
 
 // ----- Settings (change here) ------------------------------------------------
 const APP_ID = 'cg-avail';
-const APP_VERSION = 'v14';
+const APP_VERSION = 'v15';
 const LANGUAGE = 'en';
 const MIN_DAYS_OF_USE = 3;        // different days before the first ask
 const COOLDOWN_DAYS = 30;         // after an answer
@@ -17,6 +17,9 @@ const SHOW_DELAY_MIN_MS = 5000;   // wait after a finished task before asking
 const SHOW_DELAY_MAX_MS = 10000;
 const MAX_TEXT = 500;
 const THANKS_MS = 3000;
+const MAX_PHOTOS = 3;             // photos or screenshots per answer
+const PHOTO_EDGE = 1400;          // longest side in pixels after the app shrinks a picture
+const PHOTO_QUALITY = 0.78;       // JPEG quality (a picture ends up around 200 to 400 KB)
 const ROTATION_START = '2026-11'; // first month of the rotating question
 
 const Q1 = { id: 'ease', text: 'The app is easy to use.' };
@@ -42,6 +45,31 @@ let timer = null;
 let box = null;       // the open card
 let opener = null;    // element to give focus back to
 let busy = false;
+
+// Shrinks a picked, pasted or dropped picture to a JPEG (keeps uploads small; also converts iPhone HEIC)
+function compress(file) {
+  return new Promise((res, rej) => {
+    const url = URL.createObjectURL(file), img = new Image();
+    img.onload = () => {
+      try {
+        const k = Math.min(1, PHOTO_EDGE / Math.max(img.naturalWidth, img.naturalHeight));
+        const w = Math.max(1, Math.round(img.naturalWidth * k)), h = Math.max(1, Math.round(img.naturalHeight * k));
+        const c = document.createElement('canvas'); c.width = w; c.height = h;
+        const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, w, h); x.drawImage(img, 0, 0, w, h);
+        const d = c.toDataURL('image/jpeg', PHOTO_QUALITY);
+        URL.revokeObjectURL(url); res({ b64: d.split(',')[1], url: d });
+      } catch (e) { URL.revokeObjectURL(url); rej(e); }
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); rej(new Error('image')); };
+    img.src = url;
+  });
+}
+function camIcon() {
+  const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('aria-hidden', 'true'); s.setAttribute('class', 'fb-cam');
+  s.innerHTML = '<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>';
+  return s;
+}
 
 // ----- Small helpers ---------------------------------------------------------
 
@@ -141,8 +169,37 @@ function open(manual) {
     { key: 'q3', q: Q3, kind: 'text' }
   ];
   let step = 0;
+  const photos = [];
+  let note = '';  // message under the buttons (photo problems)
+  const FINE = !!(window.matchMedia && matchMedia('(pointer:fine)').matches);
+
+  // One hidden file input outside the card, so any "Add photo" button opens the camera or photo library at once.
+  const fin = el('input', { type: 'file', accept: 'image/*', multiple: '', tabindex: '-1', 'aria-hidden': 'true', style: 'position:fixed;left:-9999px;width:1px;height:1px;opacity:0' });
+  document.body.append(fin);
+  async function addFiles(list) {
+    const imgs = [...list].filter((f) => /^image\//.test(f.type) || /\.(heic|heif|jpe?g|png|webp|gif)$/i.test(f.name || ''));
+    if (!imgs.length || busy) return;
+    note = '';
+    let over = false;
+    for (const f of imgs) {
+      if (photos.length >= MAX_PHOTOS) { over = true; break; }
+      try { photos.push(await compress(f)); } catch (e) { note = 'Could not read this image.'; }
+    }
+    if (over) note = 'Up to 3 photos.';
+    if (box) { step = steps.length - 1; render(false); }   // a photo jumps to the note step
+  }
+  fin.addEventListener('change', () => { const l = [...fin.files]; fin.value = ''; addFiles(l); });
+  function onPaste(e) {
+    const l = [...((e.clipboardData && e.clipboardData.files) || [])].filter((f) => /^image\//.test(f.type));
+    if (l.length) { e.preventDefault(); addFiles(l); }
+  }
+  function onDrop(e) { e.preventDefault(); if (e.dataTransfer && e.dataTransfer.files) addFiles(e.dataTransfer.files); }
+  const onDragOver = (e) => { e.preventDefault(); };
+  document.addEventListener('paste', onPaste, true);
 
   box = el('div', { class: 'fb', role: 'dialog', 'aria-labelledby': 'fbTitle', 'aria-modal': 'false' });
+  box.addEventListener('dragover', onDragOver);
+  box.addEventListener('drop', onDrop);
   document.body.append(box);
   requestAnimationFrame(() => box && box.classList.add('in'));
 
@@ -150,6 +207,8 @@ function open(manual) {
     if (!box) return;
     if (dismissed) noteDismissal();
     document.removeEventListener('keydown', onKey, true);
+    document.removeEventListener('paste', onPaste, true);
+    fin.remove();
     box.remove();
     box = null;
     busy = false;
@@ -175,6 +234,28 @@ function open(manual) {
     x.addEventListener('click', () => { if (!busy) close(true); });
     const title = el('h2', { id: 'fbTitle', tabindex: '-1', text: titleText });
     return el('div', { class: 'fb-head' }, [title, x]);
+  }
+
+  function picBtn(small) {
+    const b = el('button', { class: 'fb-add' + (small ? ' small' : ''), type: 'button' });
+    b.append(camIcon(), el('span', { text: small && photos.length ? `Photos (${photos.length})` : 'Add photo or screenshot' }));
+    b.addEventListener('click', () => fin.click());
+    return b;
+  }
+  function picBlock() {
+    const wrap = el('div', { class: 'fb-pics' });
+    if (photos.length < MAX_PHOTOS) wrap.append(picBtn(false));
+    if (photos.length) {
+      const row = el('div', { class: 'fb-th' });
+      photos.forEach((p, i) => {
+        const x = el('button', { type: 'button', 'aria-label': 'Remove photo' + (photos.length > 1 ? ' ' + (i + 1) : ''), text: '✕' });
+        x.addEventListener('click', () => { photos.splice(i, 1); render(false); });
+        row.append(el('div', { class: 'fb-ph' }, [el('img', { src: p.url, alt: 'Photo ' + (i + 1) }), x]));
+      });
+      wrap.append(row);
+    }
+    if (FINE) wrap.append(el('p', { class: 'fb-hint', text: 'You can also paste or drop a screenshot here.' }));
+    return wrap;
   }
 
   function render(focusFirst) {
@@ -226,9 +307,10 @@ function open(manual) {
       ta.addEventListener('input', () => { a.n = ta.value; });
       noteWrap.append(toggle, ta);
       box.append(noteWrap);
+      box.append(picBtn(true));
 
       next = el('button', { class: 'btn btn-primary', type: 'button', text: 'Next' });
-      next.addEventListener('click', () => { if (a.s) { step += 1; render(true); } });
+      next.addEventListener('click', () => { if (a.s) { step += 1; note = ''; render(true); } });
       function sync() {
         [...group.children].forEach((b, i) => {
           b.setAttribute('aria-checked', String(a.s === i + 1));
@@ -247,26 +329,27 @@ function open(manual) {
       const upd = () => { count.textContent = `${ta.value.length.toLocaleString('en-US')} / ${MAX_TEXT.toLocaleString('en-US')}`; };
       ta.addEventListener('input', () => { answers.q3 = ta.value; upd(); err.hidden = true; });
       upd();
-      box.append(ta, count);
+      box.append(ta, count, picBlock());
       next = el('button', { class: 'btn btn-primary', type: 'button', text: 'Send' });
       next.addEventListener('click', send);
       var err = el('p', { class: 'fb-err', role: 'alert', hidden: '' });
       focusTarget = ta;
     }
 
+    if (note) { err.textContent = note; err.hidden = false; }
     box.append(err);
 
     const actions = el('div', { class: 'fb-actions' });
     if (step > 0) {
       const back = el('button', { class: 'btn btn-ghost', type: 'button', text: 'Back' });
-      back.addEventListener('click', () => { step -= 1; render(true); });
+      back.addEventListener('click', () => { step -= 1; note = ''; render(true); });
       actions.append(back);
     } else {
       const later = el('button', { class: 'btn btn-ghost', type: 'button', text: 'Not now' });
       later.addEventListener('click', () => close(true));
       actions.append(later);
     }
-    if (last) {
+    if (last && !photos.length) {
       const skip = el('button', { class: 'btn btn-ghost fb-skip', type: 'button', text: 'Skip' });
       skip.addEventListener('click', () => { answers.q3 = ''; send(); });
       actions.append(skip);
@@ -290,7 +373,8 @@ function open(manual) {
       try {
         await api.call('feedback', {
           app: APP_ID, v: APP_VERSION, lang: LANGUAGE, round,
-          q1: answers.q1, q2: answers.q2, q3: answers.q3
+          q1: answers.q1, q2: answers.q2, q3: answers.q3,
+          photos: photos.map((p) => p.b64)
         });
       } catch (e) {
         busy = false;
