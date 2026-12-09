@@ -47,14 +47,30 @@ export function initial(s) {
   return (t[0] || '?').toUpperCase();
 }
 
-const timeFmt = new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit' });
-const dayFmt = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
-const weekdayFmt = new Intl.DateTimeFormat('en-US', { weekday: 'long' });
+// Every date and time the app shows or decides on is Pacific (America/Los_Angeles), never the phone's zone.
+export const TZ = 'America/Los_Angeles';
+const timeFmt = new Intl.DateTimeFormat('en-US', { timeZone: TZ, hour: 'numeric', minute: '2-digit' });
+const dayFmt = new Intl.DateTimeFormat('en-US', { timeZone: TZ, month: 'short', day: 'numeric', year: 'numeric' });
+const weekdayFmt = new Intl.DateTimeFormat('en-US', { timeZone: TZ, weekday: 'long' });
+const partsFmt = new Intl.DateTimeFormat('en-CA', { timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' });
+
+/** Pacific wall-clock parts of a moment: { y, m, d } (m is 1-12). */
+export function pacificYMD(date = new Date()) {
+  const o = {};
+  partsFmt.formatToParts(date).forEach((p) => { if (p.type !== 'literal') o[p.type] = Number(p.value); });
+  return { y: o.year, m: o.month, d: o.day, h: o.hour, mi: o.minute, s: o.second };
+}
+
+/** The moment (ms) when the Pacific calendar day y-m-d starts. */
+export function pacificMidnight(y, m, d) {
+  const guess = Date.UTC(y, m - 1, d);
+  const offsetAt = (t) => { const p = pacificYMD(new Date(t)); return Date.UTC(p.y, p.m - 1, p.d, p.h, p.mi, p.s) - Math.floor(t / 1000) * 1000; };
+  return guess - offsetAt(guess - offsetAt(guess));
+}
 
 export function startOfToday() {
-  const d = new Date();
-  d.setHours(0, 0, 0, 0);
-  return d.getTime();
+  const p = pacificYMD();
+  return pacificMidnight(p.y, p.m, p.d);
 }
 
 /** "Today, 9:41 AM", "Yesterday, 4:05 PM", "Tuesday", "Oct 2, 2026". */

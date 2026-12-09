@@ -1,7 +1,7 @@
 // Service worker: lets the app open instantly and work without a connection.
 // It only caches this site's own files. Calls to Google are never cached.
 
-const VERSION = 'cg-avail-v15';
+const VERSION = 'cg-avail-v16';
 const SHELL = [
   './',
   'index.html',

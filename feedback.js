@@ -3,11 +3,11 @@
 
 import * as api from './api.js';
 import * as st from './store.js';
-import { store } from './format.js';
+import { store, pacificYMD, pacificMidnight } from './format.js';
 
 // ----- Settings (change here) ------------------------------------------------
 const APP_ID = 'cg-avail';
-const APP_VERSION = 'v15';
+const APP_VERSION = 'v16';
 const LANGUAGE = 'en';
 const MIN_DAYS_OF_USE = 3;        // different days before the first ask
 const COOLDOWN_DAYS = 30;         // after an answer
@@ -73,10 +73,12 @@ function camIcon() {
 
 // ----- Small helpers ---------------------------------------------------------
 
-function monthKey(d = new Date()) {
-  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
+// Month and day are Pacific (America/Los_Angeles), like everything the server writes.
+function monthKey(date = new Date()) {
+  const p = pacificYMD(date);
+  return p.y + '-' + String(p.m).padStart(2, '0');
 }
-function dayKey(d = new Date()) { return monthKey(d) + '-' + String(d.getDate()).padStart(2, '0'); }
+function dayKey(date = new Date()) { const p = pacificYMD(date); return monthKey(date) + '-' + String(p.d).padStart(2, '0'); }
 function monthIndex(key) { const [y, m] = key.split('-').map(Number); return y * 12 + (m - 1); }
 function q2For(round) {
   const n = (monthIndex(round) - monthIndex(ROTATION_START)) % Q2_ROTATION.length;
@@ -85,7 +87,7 @@ function q2For(round) {
 function storageWorks() {
   try { localStorage.setItem('cg.fb.probe', '1'); localStorage.removeItem('cg.fb.probe'); return true; } catch (e) { return false; }
 }
-function startOfNextMonth() { const d = new Date(); return new Date(d.getFullYear(), d.getMonth() + 1, 1).getTime(); }
+function startOfNextMonth() { const p = pacificYMD(); return p.m === 12 ? pacificMidnight(p.y + 1, 1, 1) : pacificMidnight(p.y, p.m + 1, 1); }
 
 // ----- Eligibility -----------------------------------------------------------
 
