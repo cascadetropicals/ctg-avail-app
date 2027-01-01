@@ -1,7 +1,7 @@
 // Service worker: lets the app open instantly and work without a connection.
 // It only caches this site's own files. Calls to Google are never cached.
 
-const VERSION = 'cg-avail-v16';
+const VERSION = 'cg-avail-v17';
 const SHELL = [
   './',
   'index.html',
@@ -12,6 +12,8 @@ const SHELL = [
   'store.js',
   'api.js',
   'feedback.js',
+  'point.js',
+  'html2canvas.min.js',
   'demo.js',
   'format.js',
   'figtree-latin-wght-normal.woff2',
@@ -21,7 +23,7 @@ const SHELL = [
 ];
 
 self.addEventListener('install', (event) => {
-  event.waitUntil(caches.open(VERSION).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));
+  event.waitUntil(caches.open(VERSION).then((c) => c.addAll(SHELL.map((u) => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', (event) => {

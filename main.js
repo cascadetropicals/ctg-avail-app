@@ -4,6 +4,7 @@ import * as api from './api.js';
 import * as st from './store.js';
 import * as ui from './ui.js';
 import * as fb from './feedback.js';
+import * as point from './point.js';
 import { store } from './format.js';
 
 const CFG = window.CG_CONFIG || {};
@@ -193,7 +194,7 @@ function boot() {
   registerWorker();
   $('#loginForm').addEventListener('submit', onLoginSubmit);
   $('#loginBack').addEventListener('click', () => showLogin());
-  ui.init({ refresh: refreshNow, signOut, feedback: fb.openManually });
+  ui.init({ refresh: refreshNow, signOut, feedback: point.start });
   st.on('auth', onAuthLost);
   window.addEventListener('online', () => st.setOnline(true));
   window.addEventListener('offline', () => st.setOnline(false));

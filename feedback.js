@@ -1,25 +1,26 @@
-// Anonymous monthly feedback. Three short questions, never blocks the work.
-// Nothing here knows or sends who the person is: the server stores answers only.
+// Monthly question card. Three short questions, never blocks the work. It opens by itself only.
+// The Feedback button (tap the thing, automatic screenshot) is in point.js.
+// The server adds the signed-in sender to every answer.
 
 import * as api from './api.js';
 import * as st from './store.js';
 import { store, pacificYMD, pacificMidnight } from './format.js';
 
 // ----- Settings (change here) ------------------------------------------------
-const APP_ID = 'cg-avail';
-const APP_VERSION = 'v16';
-const LANGUAGE = 'en';
+export const APP_ID = 'cg-avail';
+export const APP_VERSION = 'v17';
+export const LANGUAGE = 'en';
 const MIN_DAYS_OF_USE = 3;        // different days before the first ask
 const COOLDOWN_DAYS = 30;         // after an answer
 const SNOOZE_DAYS = 7;            // after "Not now", the X or Escape
 const MAX_DISMISSALS_PER_MONTH = 2;
 const SHOW_DELAY_MIN_MS = 5000;   // wait after a finished task before asking
 const SHOW_DELAY_MAX_MS = 10000;
-const MAX_TEXT = 500;
+export const MAX_TEXT = 500;
 const THANKS_MS = 3000;
-const MAX_PHOTOS = 3;             // photos or screenshots per answer
-const PHOTO_EDGE = 1400;          // longest side in pixels after the app shrinks a picture
-const PHOTO_QUALITY = 0.78;       // JPEG quality (a picture ends up around 200 to 400 KB)
+export const MAX_PHOTOS = 3;             // photos or screenshots per answer
+export const PHOTO_EDGE = 1400;          // longest side in pixels after the app shrinks a picture
+export const PHOTO_QUALITY = 0.78;       // JPEG quality (a picture ends up around 200 to 400 KB)
 const ROTATION_START = '2026-11'; // first month of the rotating question
 
 const Q1 = { id: 'ease', text: 'The app is easy to use.' };
@@ -45,9 +46,10 @@ let timer = null;
 let box = null;       // the open card
 let opener = null;    // element to give focus back to
 let busy = false;
+let closeOpen = null;  // closes the open card without counting it as "Not now"
 
 // Shrinks a picked, pasted or dropped picture to a JPEG (keeps uploads small; also converts iPhone HEIC)
-function compress(file) {
+export function compress(file) {
   return new Promise((res, rej) => {
     const url = URL.createObjectURL(file), img = new Image();
     img.onload = () => {
@@ -64,7 +66,7 @@ function compress(file) {
     img.src = url;
   });
 }
-function camIcon() {
+export function camIcon() {
   const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
   s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('aria-hidden', 'true'); s.setAttribute('class', 'fb-cam');
   s.innerHTML = '<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>';
@@ -125,6 +127,7 @@ function calmMoment() {
   if (box || busy) return false;
   if (st.status().state !== 'idle') return false;
   if ($('dialog[open]')) return false;
+  if (document.documentElement.classList.contains('picking')) return false;   // someone is using the Feedback button
   const a = document.activeElement;
   if (a && (a.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))) return false;
   return true;
@@ -135,13 +138,13 @@ function scheduleAsk() {
   const wait = SHOW_DELAY_MIN_MS + Math.random() * (SHOW_DELAY_MAX_MS - SHOW_DELAY_MIN_MS);
   timer = setTimeout(() => {
     timer = null;
-    if (eligible() && calmMoment()) open(false);
+    if (eligible() && calmMoment()) open();
   }, wait);
 }
 
 // ----- Popup -----------------------------------------------------------------
 
-function el(tag, attrs = {}, kids = []) {
+export function el(tag, attrs = {}, kids = []) {
   const n = document.createElement(tag);
   for (const [k, v] of Object.entries(attrs)) {
     if (k === 'class') n.className = v;
@@ -152,11 +155,11 @@ function el(tag, attrs = {}, kids = []) {
   return n;
 }
 
-function open(manual) {
+function open() {
   if (box) return;
-  if (!manual) shownThisSession = true;
+  shownThisSession = true;
   if (timer) { clearTimeout(timer); timer = null; }
-  opener = manual ? $('#userBtn') : document.activeElement;
+  opener = document.activeElement;
 
   const round = monthKey();
   const q2 = q2For(round);
@@ -213,6 +216,7 @@ function open(manual) {
     fin.remove();
     box.remove();
     box = null;
+    closeOpen = null;
     busy = false;
     if (opener && opener.isConnected && opener.focus) { try { opener.focus(); } catch (e) { /* ignore */ } }
     opener = null;
@@ -229,6 +233,7 @@ function open(manual) {
     else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
   }
   document.addEventListener('keydown', onKey, true);
+  closeOpen = () => { if (!busy) close(false); };
 
   function head(titleText) {
     const x = el('button', { class: 'fb-x', type: 'button', 'aria-label': 'Close' });
@@ -430,5 +435,5 @@ export function init() {
   }
 }
 
-/** The "Give feedback" menu item. Works at any time. */
-export function openManually() { open(true); }
+/** Used by the Feedback button: takes the monthly card away so it is not in the picture. */
+export function closeCard() { if (closeOpen) closeOpen(); }

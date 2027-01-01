@@ -115,6 +115,7 @@ export function init(h) {
     if (b.dataset.act === 'info') { const d = $('#infoDlg'); if (d && d.showModal) d.showModal(); }
   });
 
+  $('#fbBtn').addEventListener('click', () => { if (hooks.feedback) hooks.feedback(); });
   els.pill.addEventListener('click', () => hooks.refresh());
   els.syncBtn = $('#syncBtn');
   els.syncBtn.addEventListener('click', () => hooks.refresh());
@@ -380,6 +381,7 @@ function detailHTML() {
   return `
   <div class="d-head">
     <button class="icon-btn d-back" type="button" data-act="back" aria-label="Back to list">${ic('i-chev-l')}<span>Items</span></button>
+    <button class="icon-btn fb-btn d-fb" type="button" data-act="feedback" aria-label="Feedback" title="Feedback">${ic('i-chat')}</button>
     <div class="d-nav" role="group" aria-label="Browse items">
       <button class="icon-btn" type="button" data-act="prev" aria-label="Previous item">${ic('i-chev-u')}</button>
       <span class="d-pos" id="dPos" aria-live="polite"></span>
@@ -553,6 +555,7 @@ function onDetailClick(e) {
     if (a === 'back') { closeDetail(true); return; }
     if (a === 'prev') { go(-1); return; }
     if (a === 'next') { go(1); return; }
+    if (a === 'feedback') { if (hooks.feedback) hooks.feedback(); return; }
   }
   const bool = e.target.closest('[data-ctl="bool"]');
   if (bool) { edit(it, bool.dataset.key, val(it, bool.dataset.key) !== true); return; }

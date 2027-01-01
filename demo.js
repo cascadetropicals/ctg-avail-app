@@ -147,7 +147,7 @@ async function run(body) {
       await wait(400);
       if (window.__fbFail) { const e = new Error('Could not send.'); e.code = 'NETWORK'; throw e; }
       (window.__fbSent = window.__fbSent || []).push(body);
-      return { ok: true };
+      return { ok: true, lost: window.__fbLost || 0 };
     case 'ping':
       return { ok: true };
     case 'load':
