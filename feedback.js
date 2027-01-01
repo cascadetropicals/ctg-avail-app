@@ -8,7 +8,7 @@ import { store, pacificYMD, pacificMidnight } from './format.js';
 
 // ----- Settings (change here) ------------------------------------------------
 export const APP_ID = 'cg-avail';
-export const APP_VERSION = 'v17';
+export const APP_VERSION = 'v18';
 export const LANGUAGE = 'en';
 const MIN_DAYS_OF_USE = 3;        // different days before the first ask
 const COOLDOWN_DAYS = 30;         // after an answer

@@ -183,7 +183,7 @@ function loadLibrary() {
 
 // html2canvas 1.4.1 stops at color(srgb ...), which is what color-mix() in app.css turns into.
 const COLOR_PROPS = ['color', 'background-color', 'border-top-color', 'border-right-color', 'border-bottom-color', 'border-left-color',
-  'outline-color', 'text-decoration-color', 'box-shadow', 'caret-color', '-webkit-text-stroke-color', 'fill', 'stroke'];
+  'outline-color', 'text-decoration-color', 'caret-color', '-webkit-text-stroke-color', 'fill', 'stroke'];
 function plainColors(value) {
   return value.replace(/color\(srgb ([^)]+)\)/g, (all, body) => {
     const [rgb, a = '1'] = body.split('/');
@@ -197,9 +197,9 @@ function prepareCopy(doc) {
   const win = doc.defaultView;
   let marked = $('[data-fbpick]', doc);
   doc.querySelectorAll('details:not([open]) > :not(summary)').forEach((x) => x.remove());
-  // Nothing may be caught halfway through an animation.
+  // Nothing may be caught halfway through an animation. No shadows: the library can draw them as grey blocks in the wrong place.
   const still = doc.createElement('style');
-  still.textContent = '*,*::before,*::after{animation:none!important;transition:none!important;content-visibility:visible!important}';
+  still.textContent = '*,*::before,*::after{animation:none!important;transition:none!important;content-visibility:visible!important;box-shadow:none!important;text-shadow:none!important}';
   doc.head.append(still);
   // Icons point to a shared drawing in the page, which the library cannot follow: put the drawing inside each icon.
   doc.querySelectorAll('svg use').forEach((use) => {
