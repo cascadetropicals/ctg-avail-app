@@ -178,7 +178,7 @@ input:focus-visible, textarea:focus-visible { outline: none; }
 @keyframes pulse { 50% { opacity: .35; } }
 
 .avatar {
-  width: 42px; height: 42px; border-radius: 50%; border: 0; cursor: pointer;
+  position: relative; width: 42px; height: 42px; border-radius: 50%; border: 0; cursor: pointer;
   background: var(--spruce-tint); color: var(--spruce); font: 700 18px var(--display);
 }
 
@@ -628,3 +628,18 @@ input:focus-visible, textarea:focus-visible { outline: none; }
 .fbform button:focus-visible, .fbform textarea:focus-visible { outline: 2px solid var(--spruce); outline-offset: 2px; }
 .d-fb { margin-left: auto; min-width: 48px; }   /* the item page covers the top bar on a phone */
 @media (min-width: 760px) { .fb-btn-l { display: inline; } .d-fb { display: none; } }
+
+/* ----- What's new (whatsnew.js) ----- */
+.wn-badge {
+  display: inline-flex; align-items: center; justify-content: center; min-width: 22px; height: 22px; margin-left: auto; padding: 0 6px;
+  border-radius: 11px; background: var(--green); color: var(--on-spruce); font: 700 12px/1 var(--font); font-variant-numeric: tabular-nums;
+}
+.wn-badge.on-avatar { position: absolute; top: -6px; right: -6px; margin: 0; border: 2px solid var(--surface); pointer-events: none; }
+.wn-list { list-style: none; margin: 12px 0 0; padding: 0; }
+.wn-list li { position: relative; display: flex; align-items: baseline; gap: 14px; padding: 13px 0 13px 18px; font-size: 16px; line-height: 1.35; }
+.wn-list li + li { border-top: 1px solid var(--line-2); }
+.wn-list li > span { flex: 1; min-width: 0; }
+.wn-list time { flex: none; font-size: 14px; color: var(--ink-2); }
+.wn-list .is-new { font-weight: 650; }
+.wn-list .is-new::before { content: ''; position: absolute; left: 0; top: 20px; width: 8px; height: 8px; border-radius: 50%; background: var(--green); }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }

@@ -7,6 +7,7 @@ import {
 import {
   esc, fmtNum, fmtMoney, fmtWhen, sizeParts, displayName, firstName, initial, startOfToday, debounce
 } from './format.js';
+import * as news from './whatsnew.js';
 
 const $ = (sel, el = document) => el.querySelector(sel);
 const $$ = (sel, el = document) => Array.from(el.querySelectorAll(sel));
@@ -112,9 +113,11 @@ export function init(h) {
     if (b.dataset.act === 'refresh') hooks.refresh();
     if (b.dataset.act === 'signout') hooks.signOut();
     if (b.dataset.act === 'feedback') hooks.feedback && hooks.feedback();
+    if (b.dataset.act === 'whatsnew') news.open();
     if (b.dataset.act === 'info') { const d = $('#infoDlg'); if (d && d.showModal) d.showModal(); }
   });
 
+  news.init();
   $('#fbBtn').addEventListener('click', () => { if (hooks.feedback) hooks.feedback(); });
   els.pill.addEventListener('click', () => hooks.refresh());
   els.syncBtn = $('#syncBtn');
@@ -133,6 +136,7 @@ export function init(h) {
 
 export function setUser(me) {
   els.avatar.textContent = initial(me.name || me.email);
+  news.drawBadges();   // the line above also removes the green number
   els.menuUser.innerHTML = `<strong>${esc(me.name || '')}</strong><span>Your name on changes</span>`;
 }
 
